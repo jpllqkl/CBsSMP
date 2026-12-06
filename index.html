@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>CBsSMP · 网易我的世界 山头</title>
+<meta name="description" content="CBsSMP —— 开在网易我的世界基岩版上的无规则山头。建国、结盟、开战，全由玩家自己决定。">
+<style>
+/* ===================== 变量 ===================== */
+@property --ang{syntax:'<angle>';inherits:false;initial-value:150deg}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --ink:#03040a;
+  --text:#f2f7fc;
+  --muted:#93a2b8;
+  --green:#32d74b;
+  --blue:#0a84ff;
+  --violet:#bf5af2;
+  --ease-spring:cubic-bezier(.22,1.2,.32,1);
+  --glass-bg:linear-gradient(145deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.075) 28%,rgba(255,255,255,.025) 56%,rgba(255,255,255,.11) 100%);
+}
+
+html{background:var(--ink);-webkit-text-size-adjust:100%}
+body{
+  min-height:100svh;color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  line-height:1.7;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+::selection{background:rgba(50,215,75,.35);color:#fff}
+button{font-family:inherit}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ===================== 背景 ===================== */
+.stage{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.aurora{
+  position:absolute;inset:-10%;
+  transform:translate3d(var(--ax,0px),var(--ay,0px),0);
+  transition:transform 1s cubic-bezier(.16,1,.3,1);
+}
+.blob{
+  position:absolute;border-radius:50%;filter:blur(80px);mix-blend-mode:screen;
+  animation:drift var(--d,26s) ease-in-out infinite alternate;
+  animation-delay:var(--delay,0s);will-change:transform;
+}
+.blob.b1{width:52vw;height:52vw;min-width:400px;min-height:400px;left:-8%;top:-12%;opacity:.7;
+  background:radial-gradient(circle at 42% 42%,#2ee86a,rgba(46,232,106,0) 68%);--d:24s}
+.blob.b2{width:46vw;height:46vw;min-width:360px;min-height:360px;right:-10%;top:-4%;opacity:.6;
+  background:radial-gradient(circle at 55% 45%,#1478ff,rgba(20,120,255,0) 68%);--d:31s;--delay:-7s}
+.blob.b3{width:40vw;height:40vw;min-width:300px;min-height:300px;left:6%;bottom:-16%;opacity:.48;
+  background:radial-gradient(circle at 50% 50%,#a855f7,rgba(168,85,247,0) 68%);--d:35s;--delay:-13s}
+.blob.b4{width:30vw;height:30vw;min-width:240px;min-height:240px;right:8%;bottom:2%;opacity:.42;
+  background:radial-gradient(circle at 50% 50%,#ff2e63,rgba(255,46,99,0) 68%);--d:28s;--delay:-4s}
+.blob.b5{width:26vw;height:26vw;min-width:200px;min-height:200px;left:44%;top:26%;opacity:.4;
+  background:radial-gradient(circle at 50% 50%,#22e6d0,rgba(34,230,208,0) 68%);--d:22s;--delay:-9s}
+@keyframes drift{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  33%{transform:translate3d(9%,-7%,0) scale(1.16)}
+  66%{transform:translate3d(-7%,8%,0) scale(.93)}
+  100%{transform:translate3d(6%,5%,0) scale(1.1)}
+}
+.grid-lines{
+  position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);
+  background-size:72px 72px;
+  -webkit-mask-image:radial-gradient(circle at 50% 34%,#000 6%,transparent 74%);
+  mask-image:radial-gradient(circle at 50% 34%,#000 6%,transparent 74%);
+  opacity:.6;
+}
+.vignette{position:absolute;inset:0;background:radial-gradient(130% 95% at 50% -5%,transparent 30%,rgba(0,0,0,.6) 100%)}
+.grain{
+  position:absolute;inset:0;opacity:.055;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.cursor-glow{
+  position:fixed;left:0;top:0;width:620px;height:620px;z-index:1;pointer-events:none;
+  border-radius:50%;mix-blend-mode:screen;opacity:.5;
+  background:radial-gradient(circle,rgba(140,255,200,.5) 0%,rgba(90,200,255,.24) 34%,rgba(0,0,0,0) 68%);
+  filter:blur(30px);will-change:transform;
+}
+
+/* ===================== 液态玻璃 ===================== */
+.glass{
+  position:relative;isolation:isolate;
+  background:var(--glass-bg);
+  -webkit-backdrop-filter:blur(38px) saturate(195%) brightness(1.09);
+  backdrop-filter:blur(38px) saturate(195%) brightness(1.09);
+  border-radius:28px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -1px 0 rgba(255,255,255,.13),
+    inset 1px 0 0 rgba(255,255,255,.18),
+    inset -1px 0 0 rgba(255,255,255,.18),
+    0 30px 68px -26px rgba(0,0,0,.92),
+    0 8px 22px -14px rgba(0,0,0,.7);
+}
+.glass::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(130% 80% at 18% -14%,rgba(255,255,255,.3),rgba(255,255,255,0) 58%),
+    radial-gradient(340px 250px at var(--mx,50%) var(--my,0%),rgba(255,255,255,.24),rgba(255,255,255,0) 70%);
+  opacity:.9;transition:opacity .5s ease;
+}
+.glass:hover::before{opacity:1}
+.glass::after{
+  content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;
+  padding:1.2px;
+  background:conic-gradient(from var(--ang,150deg),
+    rgba(180,240,255,.92) 0deg,
+    rgba(255,255,255,.1) 70deg,
+    rgba(255,190,240,.55) 140deg,
+    rgba(255,255,255,.08) 210deg,
+    rgba(170,255,220,.75) 280deg,
+    rgba(255,255,255,.12) 330deg,
+    rgba(180,240,255,.92) 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+}
+@keyframes rimSpin{from{--ang:150deg}to{--ang:510deg}}
+.glass.spin::after{animation:rimSpin 7s linear infinite}
+.glass:hover::after{animation:rimSpin 4s linear infinite}
+
+/* ===================== 侧边导航（桌面） ===================== */
+.rail{
+  position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:70;
+  width:80px;padding:12px 8px;border-radius:28px;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+}
+.brand-mark{
+  width:36px;height:36px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(150deg,#4ff07a,#17a866);color:#02140a;
+  font-size:16px;font-weight:900;
+  box-shadow:0 8px 22px -8px rgba(50,215,75,.95),inset 0 1px 0 rgba(255,255,255,.7);
+  margin-bottom:8px;
+}
+.rail-item{
+  width:64px;min-height:54px;padding:7px 2px;border-radius:16px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:transparent;border:1px solid transparent;
+  color:#8b9cb0;cursor:pointer;
+  transition:color .25s,background .3s,border-color .3s,transform .35s var(--ease-spring),box-shadow .35s;
+}
+.rail-item svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rail-item .ri-t{font-size:10px;font-weight:600;letter-spacing:.01em;line-height:1.2}
+.rail-item:hover{color:var(--text);background:rgba(255,255,255,.08);transform:translateY(-1px)}
+.rail-item.is-active{
+  color:#e9fff2;
+  background:linear-gradient(155deg,rgba(50,215,75,.3),rgba(50,215,75,.08));
+  border-color:rgba(50,215,75,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 12px 26px -14px rgba(50,215,75,.95);
+}
+.rail-foot{
+  margin-top:8px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  font-size:9.5px;letter-spacing:.06em;color:#6f8195;
+}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2.4s infinite}
+@keyframes pulse{
+  0%{box-shadow:0 0 0 0 rgba(50,215,75,.6)}
+  70%{box-shadow:0 0 0 8px rgba(50,215,75,0)}
+  100%{box-shadow:0 0 0 0 rgba(50,215,75,0)}
+}
+
+/* ===================== 视图 ===================== */
+main{position:relative;z-index:2;padding:0 20px 40px 112px}
+.view{display:none}
+.view.is-active{display:block}
+.view.is-leaving{display:block;animation:viewOut .18s ease forwards;pointer-events:none}
+@keyframes viewOut{to{opacity:0;transform:scale(.99);filter:blur(4px)}}
+
+.view-inner{
+  max-width:980px;margin:0 auto;min-height:100svh;
+  display:flex;flex-direction:column;justify-content:center;gap:14px;
+  padding:40px 0;
+}
+.view.is-active > .view-inner > *{animation:rise .7s var(--ease-spring) backwards}
+.view.is-active > .view-inner > *:nth-child(2){animation-delay:.07s}
+.view.is-active > .view-inner > *:nth-child(3){animation-delay:.14s}
+.view.is-active > .view-inner > *:nth-child(4){animation-delay:.21s}
+@keyframes rise{
+  0%{opacity:0;transform:translateY(28px) scale(.98);filter:blur(10px)}
+  60%{opacity:1;filter:blur(0)}
+  100%{opacity:1;transform:none;filter:blur(0)}
+}
+
+/* ===================== 按钮 ===================== */
+.btn{
+  position:relative;overflow:hidden;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 24px;border-radius:15px;font-size:14.5px;font-weight:600;
+  cursor:pointer;border:1px solid transparent;white-space:nowrap;
+  transition:transform .32s var(--ease-spring),box-shadow .32s,background .28s,border-color .28s,color .28s;
+}
+.btn:active{transform:scale(.955)}
+.btn-primary{
+  color:#02170c;background:linear-gradient(180deg,#54f47f,#20b34f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72),inset 0 -2px 8px rgba(0,60,22,.35),0 16px 34px -14px rgba(50,215,75,.95);
+}
+.btn-primary::before{
+  content:"";position:absolute;left:-40%;top:0;width:36%;height:100%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);
+  transform:skewX(-18deg);transition:left .6s cubic-bezier(.3,.9,.3,1);
+}
+.btn-primary:hover{transform:translateY(-2px) scale(1.02);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -2px 8px rgba(0,60,22,.35),0 22px 46px -14px rgba(50,215,75,1)}
+.btn-primary:hover::before{left:120%}
+.btn-ghost{
+  color:var(--text);
+  background:linear-gradient(155deg,rgba(255,255,255,.14),rgba(255,255,255,.05));
+  border-color:rgba(255,255,255,.2);
+  -webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42);
+}
+.btn-ghost:hover{background:linear-gradient(155deg,rgba(255,255,255,.24),rgba(255,255,255,.1));border-color:rgba(255,255,255,.34);transform:translateY(-2px) scale(1.02)}
+.btn.copied{background:rgba(50,215,75,.2);color:#c6ffd8;border-color:rgba(50,215,75,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transform:none}
+.btn-sm{padding:9px 16px;border-radius:12px;font-size:13.5px}
+
+/* ===================== 首页 ===================== */
+.hero-card{
+  padding:clamp(34px,6vw,58px) clamp(20px,5vw,52px);
+  text-align:center;border-radius:36px;
+  display:flex;flex-direction:column;align-items:center;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.13),0 36px 90px -30px rgba(0,0,0,.95),0 20px 70px -32px rgba(50,215,75,.5);
+}
+.badge{
+  display:inline-flex;align-items:center;gap:9px;
+  padding:7px 16px;border-radius:999px;font-size:12.5px;color:#cfdcea;
+  background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2.4s infinite}
+.hero-title{
+  margin-top:22px;
+  font-size:clamp(46px,9.5vw,86px);line-height:1;letter-spacing:-.05em;font-weight:800;
+  background:linear-gradient(180deg,#ffffff 10%,#9db0c6 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.hero-title .grad{
+  background:linear-gradient(100deg,#3ff07a,#0a84ff 34%,#bf5af2 62%,#32d74b 96%);
+  background-size:260% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:hueFlow 8s linear infinite;
+}
+@keyframes hueFlow{to{background-position:260% 0}}
+.hero-sub{
+  margin-top:12px;font-size:11.5px;font-weight:600;letter-spacing:.26em;
+  text-transform:uppercase;color:var(--muted);
+}
+.lead{margin-top:16px;max-width:560px;font-size:15.5px;color:#b8c7d8}
+.actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:28px}
+.stats{
+  display:flex;gap:clamp(22px,6vw,56px);flex-wrap:wrap;justify-content:center;
+  margin-top:38px;padding-top:22px;width:100%;max-width:560px;
+  border-top:1px solid rgba(255,255,255,.13);
+}
+.stat{display:flex;flex-direction:column;align-items:center;gap:2px}
+.stat strong{
+  font-size:25px;font-weight:800;letter-spacing:-.02em;
+  background:linear-gradient(180deg,#fff,#a9ffc4);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.stat span{font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+
+/* ===================== 内容块 ===================== */
+.panel{padding:clamp(24px,4vw,38px) clamp(20px,4vw,38px);border-radius:30px}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:11px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:var(--green);
+}
+.eyebrow::before{content:"";width:14px;height:1.5px;border-radius:2px;background:currentColor;opacity:.85}
+h2{
+  margin-top:9px;font-size:clamp(22px,3.4vw,30px);line-height:1.32;letter-spacing:-.028em;font-weight:800;
+  background:linear-gradient(180deg,#fff,#c4d3e2);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.panel .lead{max-width:640px}
+
+.grid{display:grid;gap:12px}
+.grid.three{grid-template-columns:repeat(3,1fr)}
+.grid.two{grid-template-columns:1fr 1fr}
+
+.card{
+  padding:22px 20px;border-radius:22px;
+  display:flex;flex-direction:column;gap:7px;
+  transition:transform .4s var(--ease-spring),box-shadow .4s;
+}
+.card:hover{transform:translateY(-5px) scale(1.01);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 36px 70px -26px rgba(0,0,0,.95),0 16px 50px -30px rgba(50,215,75,.6)}
+.card h3{font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card p{font-size:13.5px;color:#a8b8c9;line-height:1.75}
+.meta-line{display:block;padding-top:10px}
+.ico{
+  width:38px;height:38px;border-radius:13px;display:grid;place-items:center;font-size:18px;margin-bottom:3px;
+  background:linear-gradient(155deg,rgba(50,215,75,.3),rgba(10,132,255,.18));
+  border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 20px -10px rgba(50,215,75,.8);
+}
+.tag{
+  font-size:10px;font-weight:700;letter-spacing:.07em;padding:2px 8px;border-radius:999px;
+  background:rgba(50,215,75,.18);color:#b2f8c8;border:1px solid rgba(50,215,75,.35);
+}
+.tag.blue{background:rgba(10,132,255,.2);color:#b3d9ff;border-color:rgba(10,132,255,.4)}
+
+/* 硬规则 */
+.hard{padding:22px 20px;border-radius:22px;display:flex;flex-direction:column;gap:8px;transition:transform .4s var(--ease-spring)}
+.hard:hover{transform:translateY(-4px)}
+.hard h3{font-size:15.5px;font-weight:700}
+.hard p{font-size:13.5px;color:#a8b8c9;line-height:1.75}
+.num{
+  width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+  font-size:11.5px;font-weight:800;color:#c8ffd8;
+  background:linear-gradient(160deg,rgba(50,215,75,.3),rgba(50,215,75,.1));
+  border:1px solid rgba(50,215,75,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+  margin-bottom:2px;
+}
+.note{
+  display:flex;align-items:flex-start;gap:12px;padding:15px 19px;border-radius:20px;
+  font-size:13px;color:#e4cdb8;border:1px solid rgba(255,170,90,.3);
+  background:linear-gradient(150deg,rgba(255,170,90,.16),rgba(255,120,60,.05));
+  -webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
+}
+.note .warn{color:#ffb066;font-weight:700;flex-shrink:0}
+.freebar{
+  display:flex;align-items:flex-start;gap:12px;padding:15px 19px;border-radius:20px;
+  font-size:13px;color:#c6e8d3;border:1px solid rgba(50,215,75,.3);
+  background:linear-gradient(150deg,rgba(50,215,75,.17),rgba(50,215,75,.04));
+  -webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
+}
+.freebar .warn{color:#8ff5b2;font-weight:700;flex-shrink:0}
+
+/* 加入步骤 */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.step{padding:22px 20px;border-radius:22px;display:flex;flex-direction:column;gap:7px;transition:transform .4s var(--ease-spring)}
+.step:hover{transform:translateY(-4px)}
+.step h3{font-size:15px;font-weight:700}
+.step p{font-size:13.5px;color:#a8b8c9;line-height:1.7}
+
+.invite{padding:18px 20px;border-radius:22px;display:flex;flex-direction:column;gap:12px}
+.invite-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.invite-label{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.code-chip{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12.5px;font-weight:700;letter-spacing:.1em;color:#c9ffda;
+  padding:3px 10px;border-radius:8px;
+  background:rgba(50,215,75,.16);border:1px solid rgba(50,215,75,.35);
+}
+.invite-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.invite-link{flex:1;min-width:220px;font-size:13.5px;color:#d6ffe7;word-break:break-all;line-height:1.5;text-decoration:none;transition:color .25s}
+.invite-link:hover{color:#fff;text-decoration:underline;text-decoration-color:rgba(50,215,75,.6)}
+.invite-hint{font-size:11.5px;color:var(--muted)}
+
+/* 社区 */
+.group-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:12px}
+.group-num{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:14px;font-weight:700;letter-spacing:.06em;color:#d6ffe6;
+  text-shadow:0 0 18px rgba(50,215,75,.45);
+}
+.mini-btn{
+  padding:6px 11px;border-radius:9px;font-size:11.5px;font-weight:600;cursor:pointer;
+  color:#cfffe0;border:1px solid rgba(50,215,75,.4);
+  background:linear-gradient(155deg,rgba(50,215,75,.26),rgba(50,215,75,.08));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
+  transition:background .25s,transform .3s var(--ease-spring),color .25s;
+}
+.mini-btn:hover{background:linear-gradient(155deg,rgba(50,215,75,.42),rgba(50,215,75,.16));transform:translateY(-1px)}
+.mini-btn:active{transform:scale(.95)}
+.mini-btn.copied{background:rgba(50,215,75,.16);color:var(--green);border-color:rgba(50,215,75,.55)}
+
+/* ===================== 排行榜 ===================== */
+.rank-card{padding:16px 16px 6px;border-radius:26px}
+.seg{
+  position:relative;display:flex;gap:4px;padding:4px;border-radius:16px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+}
+.seg-ind{
+  position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:12px;
+  background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.09));
+  border:1px solid rgba(255,255,255,.26);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -10px rgba(0,0,0,.9);
+  transition:transform .45s var(--ease-spring);
+}
+.seg-btn{
+  position:relative;z-index:1;flex:1;padding:9px 6px;border:0;border-radius:12px;
+  background:transparent;color:var(--muted);font-size:13px;font-weight:600;
+  cursor:pointer;white-space:nowrap;transition:color .25s;
+}
+.seg-btn.is-active{color:#f0fff6}
+
+.chips{display:flex;gap:7px;overflow-x:auto;padding:13px 2px 9px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  padding:7px 14px;border-radius:11px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.05);color:var(--muted);
+  font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;
+  transition:color .25s,background .25s,border-color .25s,transform .3s var(--ease-spring);
+}
+.chip:hover{color:var(--text);background:rgba(255,255,255,.1)}
+.chip.is-active{
+  color:#d6ffe4;border-color:rgba(50,215,75,.45);
+  background:linear-gradient(150deg,rgba(50,215,75,.26),rgba(50,215,75,.07));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+}
+
+.board{display:flex;flex-direction:column;padding:4px 0 0}
+.row{
+  display:grid;grid-template-columns:26px 32px 1fr auto;align-items:center;gap:12px;
+  padding:10px 8px;border-radius:13px;border-bottom:1px solid rgba(255,255,255,.075);
+  transition:background .25s,transform .3s var(--ease-spring);
+  animation:rowIn .45s var(--ease-spring) backwards;
+}
+@keyframes rowIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.row:last-child{border-bottom:none}
+.row:hover{background:rgba(255,255,255,.06);transform:translateX(3px)}
+.rk{font-size:12px;font-weight:800;color:#7c8ea3;text-align:center}
+.av{
+  width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+  font-size:12.5px;font-weight:800;color:#06200f;
+  background:linear-gradient(150deg,#8ef0ac,#2fc06a);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
+}
+.who{display:flex;flex-direction:column;min-width:0}
+.nm{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val{font-size:15px;font-weight:800;letter-spacing:-.01em;color:#eafff2}
+.val .u{font-size:10.5px;font-weight:600;color:var(--muted);margin-left:4px}
+.row.top1 .rk{color:#ffd76a}
+.row.top2 .rk{color:#cfd8e3}
+.row.top3 .rk{color:#e2a878}
+.row.top1 .av{background:linear-gradient(150deg,#ffe27a,#f0a530);color:#3a2200}
+.row.top2 .av{background:linear-gradient(150deg,#eef3f9,#a9b8c6);color:#20262d}
+.row.top3 .av{background:linear-gradient(150deg,#ffc39a,#c97a44);color:#3a1d05}
+.bnote{font-size:11.5px;color:var(--muted);padding:10px 8px 12px;line-height:1.6}
+.rank-tip{font-size:11px;color:#5f7185;text-align:center}
+
+/* ===================== 移动端 ===================== */
+@media (max-width:860px){
+  main{padding:0 14px 112px}
+  .view-inner{padding:26px 0 10px;min-height:auto}
+  .rail{
+    left:10px;right:10px;bottom:10px;top:auto;transform:none;width:auto;
+    flex-direction:row;justify-content:space-between;align-items:center;
+    padding:8px 6px;border-radius:24px;gap:2px;
+  }
+  .brand-mark,.rail-foot{display:none}
+  .rail-item{width:auto;flex:1;min-height:50px;border-radius:14px}
+  .grid.three,.grid.two,.steps{grid-template-columns:1fr}
+  .hero-card{border-radius:28px}
+  .panel,.card,.hard,.step{border-radius:22px}
+}
+@media (max-width:380px){
+  .rail-item .ri-t{font-size:9px}
+  .rail-item svg{width:17px;height:17px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+}
+</style>
+</head>
+<body>
+
+<div class="stage" aria-hidden="true">
+  <div class="aurora" id="aurora">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="blob b4"></div>
+    <div class="blob b5"></div>
+  </div>
+  <div class="grid-lines"></div>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+</div>
+<div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+<!-- ===== 导航 ===== -->
+<nav class="rail glass spin" id="rail" aria-label="页面导航">
+  <span class="brand-mark">C</span>
+
+  <button class="rail-item is-active" data-page="home">
+    <svg viewBox="0 0 24 24"><path d="M3 10.6 12 3.5l9 7.1V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+    <span class="ri-t">首页</span>
+  </button>
+  <button class="rail-item" data-page="about">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v6"/><path d="M12 7.7h.01"/></svg>
+    <span class="ri-t">介绍</span>
+  </button>
+  <button class="rail-item" data-page="rules">
+    <svg viewBox="0 0 24 24"><path d="M12 3.2 19 6v6.2c0 4-3 7-7 8.6-4-1.6-7-4.6-7-8.6V6z"/></svg>
+    <span class="ri-t">规则</span>
+  </button>
+  <button class="rail-item" data-page="rank">
+    <svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M6 20V11"/><path d="M12 20V4"/><path d="M18 20v-6"/></svg>
+    <span class="ri-t">排行</span>
+  </button>
+  <button class="rail-item" data-page="join">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+    <span class="ri-t">加入</span>
+  </button>
+  <button class="rail-item" data-page="community">
+    <svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H9l-5 4z"/></svg>
+    <span class="ri-t">社区</span>
+  </button>
+
+  <div class="rail-foot"><span class="live-dot"></span><span>32 在线</span></div>
+</nav>
+
+<main>
+  <!-- ===== 首页 ===== -->
+  <section class="view is-active" data-page="home" data-label="首页">
+    <div class="view-inner">
+      <div class="glass hero-card spin">
+        <div class="badge"><span class="dot" aria-hidden="true"></span><span>网易我的世界 · 基岩版山头</span></div>
+        <h1 class="hero-title">CBs<span class="grad">SMP</span></h1>
+        <p class="hero-sub">Country Battles · Netease Bedrock</p>
+        <p class="lead">无规则服。建国、结盟、开战、背叛，全由玩家自己决定。没有管理组主持公道，只有一个邀请链接直接进山头。</p>
+        <div class="actions">
+          <button class="btn btn-primary" data-copy>复制邀请链接</button>
+          <button class="btn btn-ghost" data-page-jump="rank">看排行榜</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><strong>32</strong><span>在线玩家</span></div>
+          <div class="stat"><strong>12</strong><span>现存国家</span></div>
+          <div class="stat"><strong>210</strong><span>地图天数</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 介绍 ===== -->
+  <section class="view" data-page="about" data-label="介绍">
+    <div class="view-inner">
+      <div class="glass panel">
+        <div class="eyebrow">介绍</div>
+        <h2>在网易版里建立属于你的国度</h2>
+        <p class="lead">CBsSMP 是开在网易我的世界基岩版上的一个山头。你可以自主建国、划定领土、签订条约、组建联盟，也可以直接带人打过去。没有强制剧本，所有历史由玩家自己书写。</p>
+      </div>
+      <div class="grid three">
+        <article class="glass card">
+          <div class="ico" aria-hidden="true">🏛</div>
+          <h3>建国</h3>
+          <p>自定国号、旗帜、法律与领土边界，从一间木屋开始向外扩张。</p>
+        </article>
+        <article class="glass card">
+          <div class="ico" aria-hidden="true">🤝</div>
+          <h3>外交</h3>
+          <p>结盟、通商、互不侵犯条约。口头承诺同样算数——前提是对方还记得。</p>
+        </article>
+        <article class="glass card">
+          <div class="ico" aria-hidden="true">⚔️</div>
+          <h3>战争</h3>
+          <p>集结、攻城、抢地。打下的土地归你，守不住的也要还回去。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 规则 ===== -->
+  <section class="view" data-page="rules" data-label="规则">
+    <div class="view-inner">
+      <div class="glass panel">
+        <div class="eyebrow">规则</div>
+        <h2>无规则服，只有两条硬规矩</h2>
+        <p class="lead">这里不设保护区、不管掠夺、不管背叛，谁强谁说话。没人会去评判你坏不坏，会被踢出玩法的只有下面两条，加上一条底线。</p>
+      </div>
+      <div class="grid two">
+        <div class="glass hard">
+          <span class="num">01</span>
+          <h3>有效重生点</h3>
+          <p>先睡床设好有效重生点，死亡后才能无限复活。没有有效重生点就死亡，直接 ban，不给补救。</p>
+        </div>
+        <div class="glass hard">
+          <span class="num">02</span>
+          <h3>官方建筑</h3>
+          <p>禁止破坏服务器官方建筑。玩家自己的建筑不在保护范围内，被拆了只能自己打回来。</p>
+        </div>
+      </div>
+      <div class="note">
+        <span class="warn">唯一红线</span>
+        <span>严禁作弊。使用外挂或作弊客户端一旦发现，直接踢出玩法，不警告、不申诉。</span>
+      </div>
+      <div class="freebar">
+        <span class="warn">其余全放开</span>
+        <span>掠夺、拆家、骗盟、反水、内斗，都是正常玩法。管理组不介入玩家之间的任何冲突。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 排行榜 ===== -->
+  <section class="view" data-page="rank" data-label="排行">
+    <div class="view-inner">
+      <div class="glass panel">
+        <div class="eyebrow">排行榜</div>
+        <h2>生存 · PVP · 斗蛐蛐</h2>
+        <p class="lead">三个榜，各自独立结算。每晚会刷新一次数据，赛季结束归档后清榜重开。</p>
+      </div>
+
+      <div class="glass rank-card">
+        <div class="seg" id="seg">
+          <span class="seg-ind" id="segInd"></span>
+          <button class="seg-btn is-active" data-board="pvp">PVP</button>
+          <button class="seg-btn" data-board="life">生存</button>
+          <button class="seg-btn" data-board="cricket">斗蛐蛐</button>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="board" id="board" aria-live="polite"></div>
+      </div>
+
+      <p class="rank-tip">榜单为示例数据，接入统计插件后自动刷新</p>
+    </div>
+  </section>
+
+  <!-- ===== 加入 ===== -->
+  <section class="view" data-page="join" data-label="加入">
+    <div class="view-inner">
+      <div class="glass panel">
+        <div class="eyebrow">加入</div>
+        <h2>用邀请链接进入山头</h2>
+        <p class="lead">服务器开在网易我的世界基岩版的山头上。登录网易账号后打开邀请链接，即可直接进入。</p>
+      </div>
+      <div class="steps">
+        <div class="glass step">
+          <span class="num">1</span>
+          <h3>准备网易版客户端</h3>
+          <p>手机端「我的世界」或电脑端网易版，登录你的网易账号。</p>
+        </div>
+        <div class="glass step">
+          <span class="num">2</span>
+          <h3>打开邀请链接</h3>
+          <p>点击下方链接，或在客户端内接受邀请。</p>
+        </div>
+        <div class="glass step">
+          <span class="num">3</span>
+          <h3>进群报备</h3>
+          <p>加入社区群登记国号与成员，随后在中央平原选址建国。</p>
+        </div>
+      </div>
+      <div class="glass invite">
+        <div class="invite-top">
+          <span class="invite-label">山头邀请</span>
+          <span class="code-chip">邀请码 · 5BD09A0C107</span>
+        </div>
+        <div class="invite-row">
+          <a class="invite-link" href="https://mc.163.com/open/mc_realms/?realms=5BD09A0C107" target="_blank" rel="noopener">mc.163.com/open/mc_realms/?realms=5BD09A0C107</a>
+          <button class="btn btn-primary btn-sm" data-copy>复制邀请链接</button>
+        </div>
+        <span class="invite-hint">首次进入需要空出一个存档位；山头满员时会在群里清理长期不上线的成员。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 社区 ===== -->
+  <section class="view" data-page="community" data-label="社区">
+    <div class="view-inner">
+      <div class="glass panel">
+        <div class="eyebrow">社区</div>
+        <h2>交流、通知与版图更新</h2>
+        <p class="lead">所有正式公告都从社区群发布，战报与版图变化会同步归档，方便新玩家补历史。</p>
+      </div>
+      <div class="grid three">
+        <article class="glass card">
+          <h3>玩家群 <span class="tag">QQ</span></h3>
+          <p>日常交流、组队找人、纠纷申诉的公开入口。</p>
+          <div class="group-row">
+            <span class="group-num">1129826787</span>
+            <button class="mini-btn" data-copy data-copy-target="group">复制群号</button>
+          </div>
+        </article>
+        <article class="glass card">
+          <h3>公告频道 <span class="tag blue">NOTICE</span></h3>
+          <p>开服、维护、版本与规则变更的第一发布地。</p>
+          <span class="sb meta-line">仅管理员可发言</span>
+        </article>
+        <article class="glass card">
+          <h3>战报档案</h3>
+          <p>每次战争的起因、过程与结局，按周归档。</p>
+          <span class="sb meta-line">每周更新</span>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  'use strict';
+
+  var INVITE = 'mc.163.com/open/mc_realms/?realms=5BD09A0C107';
+  var GROUP  = '1129826787';
+
+  /* ===================== 视图切换 ===================== */
+  var views = Array.prototype.slice.call(document.querySelectorAll('.view'));
+  var railItems = Array.prototype.slice.call(document.querySelectorAll('.rail-item[data-page]'));
+  var busy = false;
+
+  function findView(page){
+    for (var i = 0; i < views.length; i++) if (views[i].dataset.page === page) return views[i];
+    return null;
+  }
+  function pageFromHash(){
+    var n = (location.hash || '').replace(/^#/, '');
+    return findView(n) ? n : 'home';
+  }
+  function paint(page){
+    views.forEach(function(v){ v.classList.toggle('is-active', v.dataset.page === page); });
+    railItems.forEach(function(b){ b.classList.toggle('is-active', b.dataset.page === page); });
+    window.scrollTo(0, 0);
+  }
+  function go(page, push){
+    var target = findView(page);
+    if (!target) return;
+    var current = null;
+    views.forEach(function(v){ if (v.classList.contains('is-active')) current = v; });
+
+    if (current === target){
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (current && !busy){
+      busy = true;
+      current.classList.add('is-leaving');
+      setTimeout(function(){
+        current.classList.remove('is-leaving');
+        paint(page);
+        busy = false;
+      }, 160);
+    } else {
+      paint(page);
+    }
+
+    if (push && location.hash !== '#' + page){
+      history.pushState({ page: page }, '', '#' + page);
+    }
+  }
+
+  document.addEventListener('click', function(e){
+    var nav = e.target.closest('[data-page]');
+    if (nav && !nav.classList.contains('view')){ go(nav.dataset.page, true); return; }
+    var jump = e.target.closest('[data-page-jump]');
+    if (jump){ go(jump.dataset.pageJump, true); }
+  });
+
+  window.addEventListener('popstate', function(){ go(pageFromHash(), false); });
+
+  /* ===================== 排行榜数据 ===================== */
+  var DATA = {
+    pvp: {
+      subs: [
+        { key:'total', label:'总榜', unit:'积分', note:'综合积分，取全部武器对局的胜率与场次计算。',
+          rows:[['NullPointer',1482,'72 胜 31 负'],['木鱼不响',1367,'64 胜 28 负'],['Kirito_x',1298,'58 胜 33 负'],['白头山鹰',1164,'51 胜 29 负'],['吃瓜的村民',1051,'44 胜 30 负'],['AxeOnly',962,'39 胜 34 负'],['半砖',878,'33 胜 29 负'],['夜行者0o0',771,'28 胜 31 负']] },
+        { key:'sword', label:'Sword', unit:'胜场',
+          rows:[['NullPointer',214,'本周 +18'],['Kirito_x',188,'本周 +12'],['木鱼不响',176,'本周 +9'],['白头山鹰',141,'本周 +15'],['半砖',122,'本周 +6'],['AxeOnly',98,'本周 +4'],['夜行者0o0',87,'本周 +7'],['吃瓜的村民',71,'本周 +3']] },
+        { key:'axe', label:'Axe', unit:'胜场',
+          rows:[['AxeOnly',231,'本周 +22'],['白头山鹰',176,'本周 +14'],['Kirito_x',154,'本周 +11'],['NullPointer',133,'本周 +8'],['半砖',96,'本周 +5'],['夜行者0o0',88,'本周 +6'],['木鱼不响',74,'本周 +2'],['吃瓜的村民',61,'本周 +4']] },
+        { key:'mace', label:'Mace', unit:'胜场',
+          rows:[['白头山鹰',167,'本周 +19'],['Kirito_x',142,'本周 +13'],['NullPointer',128,'本周 +9'],['木鱼不响',104,'本周 +7'],['半砖',87,'本周 +5'],['AxeOnly',79,'本周 +3'],['夜行者0o0',66,'本周 +6'],['吃瓜的村民',52,'本周 +2']] },
+        { key:'crystal', label:'Crystal', unit:'胜场',
+          rows:[['Kirito_x',143,'本周 +16'],['NullPointer',131,'本周 +11'],['吃瓜的村民',118,'本周 +14'],['白头山鹰',96,'本周 +8'],['木鱼不响',84,'本周 +6'],['半砖',71,'本周 +4'],['AxeOnly',65,'本周 +5'],['夜行者0o0',58,'本周 +3']] }
+      ]
+    },
+    life: {
+      subs: [
+        { key:'time', label:'时间榜', unit:'小时',
+          rows:[['木鱼不响',486,'累计在线'],['白头山鹰',421,'累计在线'],['半砖',398,'累计在线'],['Kirito_x',356,'累计在线'],['NullPointer',312,'累计在线'],['吃瓜的村民',287,'累计在线'],['AxeOnly',244,'累计在线'],['夜行者0o0',210,'累计在线']] },
+        { key:'kill', label:'击杀榜', unit:'击杀',
+          rows:[['NullPointer',1842,'对玩家'],['白头山鹰',1613,'对玩家'],['Kirito_x',1477,'对玩家'],['AxeOnly',1208,'对玩家'],['半砖',1043,'对玩家'],['木鱼不响',962,'对玩家'],['夜行者0o0',811,'对玩家'],['吃瓜的村民',674,'对玩家']] },
+        { key:'death', label:'死亡榜', unit:'次', note:'按死亡次数从多到少排——第一名是本周最惨的人。',
+          rows:[['吃瓜的村民',412,'炸死 87 次'],['夜行者0o0',388,'摔死 64 次'],['半砖',241,'炸死 31 次'],['AxeOnly',217,'摔死 28 次'],['木鱼不响',176,'炸死 19 次'],['Kirito_x',158,'摔死 22 次'],['白头山鹰',121,'炸死 14 次'],['NullPointer',96,'摔死 11 次']] },
+        { key:'rich', label:'财富榜', unit:'钻石',
+          rows:[['吃瓜的村民',8642,'仓库储量'],['木鱼不响',7315,'仓库储量'],['半砖',6204,'仓库储量'],['AxeOnly',5188,'仓库储量'],['Kirito_x',4970,'仓库储量'],['白头山鹰',4123,'仓库储量'],['NullPointer',3865,'仓库储量'],['夜行者0o0',3011,'仓库储量']] }
+      ]
+    },
+    cricket: {
+      subs: [
+        { key:'win', label:'总榜', unit:'连胜', note:'斗蛐蛐是服内的娱乐玩法：把蛐蛐放进斗笼，谁先翻过来谁输。',
+          rows:[['黑旋风',26,'主人 NullPointer'],['铁头',22,'主人 木鱼不响'],['小强',19,'主人 半砖'],['青龙',17,'主人 Kirito_x'],['短腿',14,'主人 白头山鹰'],['嘎嘣脆',12,'主人 AxeOnly'],['闷葫芦',9,'主人 夜行者0o0'],['一碰就翻',6,'主人 吃瓜的村民']] }
+      ]
+    }
+  };
+
+  var boards = ['pvp', 'life', 'cricket'];
+  var curBoard = 'pvp';
+  var curSub = 'pvp';
+  var boardEl = document.getElementById('board');
+  var chipsEl = document.getElementById('chips');
+  var segInd = document.getElementById('segInd');
+  var segBtns = Array.prototype.slice.call(document.querySelectorAll('.seg-btn'));
+
+  function currentSubs(){ return DATA[curBoard].subs; }
+
+  function renderChips(){
+    chipsEl.innerHTML = '';
+    var subs = currentSubs();
+    subs.forEach(function(s){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (s.key === curSub ? ' is-active' : '');
+      b.textContent = s.label;
+      b.addEventListener('click', function(){
+        curSub = s.key;
+        renderChips();
+        renderBoard();
+      });
+      chipsEl.appendChild(b);
+    });
+    chipsEl.style.display = subs.length > 1 ? 'flex' : 'none';
+  }
+
+  function renderBoard(){
+    var subs = currentSubs();
+    var sub = subs[0];
+    subs.forEach(function(s){ if (s.key === curSub) sub = s; });
+
+    var html = '';
+    sub.rows.forEach(function(r, i){
+      var name = r[0], val = r[1], extra = r[2] || '';
+      var cls = i < 3 ? ' top' + (i + 1) : '';
+      var initial = String(name).slice(0, 1);
+      html += '<div class="row' + cls + '" style="animation-delay:' + (i * 0.03).toFixed(2) + 's">'
+            + '<span class="rk">' + (i + 1) + '</span>'
+            + '<span class="av">' + initial + '</span>'
+            + '<span class="who"><span class="nm">' + name + '</span><span class="sb">' + extra + '</span></span>'
+            + '<span class="val">' + val + '<span class="u">' + sub.unit + '</span></span>'
+            + '</div>';
+    });
+    if (sub.note) html += '<div class="bnote">' + sub.note + '</div>';
+    boardEl.innerHTML = html;
+  }
+
+  function setBoard(key){
+    if (!DATA[key]) return;
+    curBoard = key;
+    curSub = DATA[key].subs[0].key;
+    var idx = boards.indexOf(key);
+    segInd.style.transform = 'translateX(calc(' + idx + ' * (100% + 4px)))';
+    segBtns.forEach(function(b){ b.classList.toggle('is-active', b.dataset.board === key); });
+    renderChips();
+    renderBoard();
+  }
+
+  segBtns.forEach(function(b){
+    b.addEventListener('click', function(){ setBoard(b.dataset.board); });
+  });
+
+  /* ===================== 复制 ===================== */
+  function legacyCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err){ ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyText(btn){
+    var text = btn.dataset.copyTarget === 'group' ? GROUP : INVITE;
+    var label = btn.dataset.origin || btn.textContent.trim();
+    btn.dataset.origin = label;
+
+    var done = function(){
+      btn.classList.add('copied');
+      btn.textContent = '已复制';
+      setTimeout(function(){
+        btn.classList.remove('copied');
+        btn.textContent = label;
+      }, 1700);
+    };
+    var fail = function(){ window.prompt('自动复制被拦截，请手动复制：', text); };
+
+    if (navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(done, function(){ legacyCopy(text) ? done() : fail(); });
+    } else {
+      legacyCopy(text) ? done() : fail();
+    }
+  }
+
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest('[data-copy]');
+    if (btn) copyText(btn);
+  });
+
+  /* ===================== 玻璃追光 ===================== */
+  var raf1 = false, last = null;
+  document.addEventListener('pointermove', function(e){
+    last = e;
+    if (raf1) return;
+    raf1 = true;
+    requestAnimationFrame(function(){
+      raf1 = false;
+      if (!last || !last.target.closest) return;
+      var el = last.target.closest('.glass');
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      el.style.setProperty('--mx', ((last.clientX - r.left) / r.width * 100).toFixed(2) + '%');
+      el.style.setProperty('--my', ((last.clientY - r.top) / r.height * 100).toFixed(2) + '%');
+    });
+  }, { passive: true });
+
+  /* ===================== 指针柔光 + 极光 ===================== */
+  var glow = document.getElementById('cursorGlow');
+  var aurora = document.getElementById('aurora');
+  var gx = window.innerWidth * .5, gy = window.innerHeight * .32, tx = gx, ty = gy;
+
+  (function loop(){
+    gx += (tx - gx) * .1;
+    gy += (ty - gy) * .1;
+    glow.style.transform = 'translate3d(' + (gx - 310) + 'px,' + (gy - 310) + 'px,0)';
+    requestAnimationFrame(loop);
+  })();
+
+  document.addEventListener('pointermove', function(e){
+    tx = e.clientX; ty = e.clientY;
+    aurora.style.setProperty('--ax', ((e.clientX / window.innerWidth - .5) * 26).toFixed(1) + 'px');
+    aurora.style.setProperty('--ay', ((e.clientY / window.innerHeight - .5) * 20).toFixed(1) + 'px');
+  }, { passive: true });
+
+  /* ===================== 启动 ===================== */
+  paint(pageFromHash());
+  setBoard('pvp');
+})();
+</script>
+</body>
+</html>
